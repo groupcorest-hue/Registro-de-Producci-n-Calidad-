@@ -1,29 +1,108 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Registro de Producción · Corest</title>
-<meta name="theme-color" content="#22252A">
-<script>
-  // Lleva al sistema (Apps Script) conservando parámetros, p. ej. ?p=instructivo
-  var URL_SISTEMA = "https://script.google.com/macros/s/AKfycbx9nOng-QLKO2l3g_tTUTFvbaqbCHKFQeV3sq3By0hgyfCtOrsoBO7YhKmiYJwc2FPiOg/exec";
-  location.replace(URL_SISTEMA + location.search);
-</script>
-<meta http-equiv="refresh" content="2;url=https://script.google.com/macros/s/AKfycbx9nOng-QLKO2l3g_tTUTFvbaqbCHKFQeV3sq3By0hgyfCtOrsoBO7YhKmiYJwc2FPiOg/exec">
-<style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#22252A;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center}
-  .c{padding:28px;max-width:340px}
-  h1{color:#FFC20E;font-size:22px;margin:0 0 8px}
-  p{color:#c9ccd1;margin:0 0 20px}
-  a{display:inline-block;background:#FFC20E;color:#22252A;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:10px}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Corest · Registro de Producción</title>
+  <meta name="description" content="Plataforma de Operación Corest – Registro de Producción">
+  <meta name="theme-color" content="#22252A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Corest">
+  <link rel="icon" type="image/png" sizes="32x32" href="iconos/favicon-32.png">
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <script src="config.js"></script>
+  <style>
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; height:100%; background:#22252A; color:#fff; font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif; overflow:hidden; }
+    #sistema{ position:fixed; top:env(safe-area-inset-top); left:0; right:0; bottom:0; width:100%; height:calc(100% - env(safe-area-inset-top)); border:0; background:#F5F5F3; display:block; }
+    .capa{ position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:28px; text-align:center; background:#22252A; z-index:10; transition:opacity .35s; }
+    .capa.oculta{ opacity:0; pointer-events:none; }
+    .capa img{ width:128px; height:128px; border-radius:30px; box-shadow:0 0 0 4px rgba(255,194,14,.35), 0 12px 40px rgba(0,0,0,.5); }
+    .t1{ color:#FFC20E; font-weight:800; letter-spacing:.08em; font-size:15px; }
+    .t2{ color:#a7abb2; font-size:13px; line-height:1.5; max-width:320px; }
+    .spinner{ width:34px; height:34px; border:3px solid #3a3e45; border-top-color:#FFC20E; border-radius:50%; animation:g .8s linear infinite; }
+    @keyframes g{ to{ transform:rotate(360deg); } }
+    .btn{ border:0; border-radius:12px; height:46px; padding:0 20px; font-size:15px; font-weight:700; cursor:pointer; font-family:inherit; width:100%; max-width:300px; }
+    .btn-p{ background:#FFC20E; color:#22252A; }
+    .btn-s{ background:#33373e; color:#fff; }
+    .oculto{ display:none !important; }
+  </style>
 </head>
 <body>
-  <div class="c">
-    <h1>Registro de Producción</h1>
-    <p>Abriendo la plataforma de operación Corest…</p>
-    <a href="https://script.google.com/macros/s/AKfycbx9nOng-QLKO2l3g_tTUTFvbaqbCHKFQeV3sq3By0hgyfCtOrsoBO7YhKmiYJwc2FPiOg/exec">Entrar</a>
+  <iframe id="sistema" title="Registro de Producción Corest" allow="camera; clipboard-write; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
+
+  <!-- Pantalla de carga -->
+  <div class="capa" id="capa-carga">
+    <img src="iconos/logo-splash.png" alt="Corest">
+    <div class="t1">REGISTRO DE PRODUCCIÓN</div>
+    <div class="spinner"></div>
+    <div class="t2" id="txt-carga">Conectando con el sistema...</div>
   </div>
+
+  <!-- Problema al cargar / sin internet -->
+  <div class="capa oculta oculto" id="capa-error">
+    <img src="iconos/logo-splash.png" alt="Corest">
+    <div class="t1" id="err-titulo">NO SE PUDO ABRIR EL SISTEMA</div>
+    <div class="t2" id="err-texto">Revisa tu conexión a internet e inténtalo de nuevo.</div>
+    <button class="btn btn-p" onclick="cargarSistema()">Reintentar</button>
+    <button class="btn btn-s" onclick="abrirEnNavegador()">Abrir en el navegador</button>
+  </div>
+
+  <script>
+    var CFG = window.COREST_CONFIG || {};
+    var KEY_AVISO = 'corest_app_aviso_cerrado';
+    var iframe = document.getElementById('sistema');
+    var temporizador = null, listo = false, eventoInstalar = null;
+
+    function urlSistema() {
+      var u = String(CFG.URL_APP || '').trim();
+      if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) return '';
+      return u + location.search.replace(/[?&]origen=app/, '').replace(/^&/, '?');   // conserva ?p=instructivo
+    }
+    function mostrar(id) {
+      ['capa-carga', 'capa-error'].forEach(function (c) {
+        var el = document.getElementById(c);
+        if (c === id) { el.classList.remove('oculto'); requestAnimationFrame(function () { el.classList.remove('oculta'); }); }
+        else { el.classList.add('oculta'); setTimeout(function () { if (el.classList.contains('oculta')) el.classList.add('oculto'); }, 360); }
+      });
+    }
+    function error(titulo, texto) {
+      document.getElementById('err-titulo').textContent = titulo;
+      document.getElementById('err-texto').textContent = texto;
+      mostrar('capa-error');
+    }
+    function marcarListo() {
+      if (listo) return;
+      listo = true; clearTimeout(temporizador); mostrar(null);
+    }
+
+    function cargarSistema() {
+      var url = urlSistema();
+      if (!url) { error('FALTA CONFIGURAR', 'Falta la URL del sistema en config.js (URL_APP).'); return; }
+      if (!navigator.onLine) { error('SIN CONEXIÓN A INTERNET', 'El sistema necesita internet. Conéctate y toca "Reintentar".'); return; }
+      listo = false;
+      document.getElementById('txt-carga').textContent = 'Conectando con el sistema...';
+      mostrar('capa-carga');
+      iframe.src = url;
+      clearTimeout(temporizador);
+      setTimeout(function () { if (!listo) document.getElementById('txt-carga').textContent = 'Cargando... la primera vez puede tardar unos segundos.'; }, 7000);
+      temporizador = setTimeout(function () {
+        if (!listo) error('EL SISTEMA ESTÁ TARDANDO', 'Puede ser una conexión lenta. Puedes reintentar o abrirlo en el navegador.');
+      }, (Number(CFG.ESPERA_MAX_SEG) || 25) * 1000);
+    }
+
+    // El sistema avisa cuando terminó de cargar; si no avisa, se muestra al cargar el marco.
+    window.addEventListener('message', function (ev) { var d = ev.data; if (d && d.corest === 'listo') marcarListo(); });
+    iframe.addEventListener('load', function () { if (iframe.src) setTimeout(marcarListo, 2500); });
+
+    function abrirEnNavegador() { var u = urlSistema(); if (u) window.open(u, '_blank') || (location.href = u); }
+
+    window.addEventListener('online', function () { if (!listo) cargarSistema(); });
+    window.addEventListener('offline', function () { if (!listo) error('SIN CONEXIÓN A INTERNET', 'Conéctate a internet y toca "Reintentar".'); });
+
+    cargarSistema();
+  </script>
 </body>
 </html>
