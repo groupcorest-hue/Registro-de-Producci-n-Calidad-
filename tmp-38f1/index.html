@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Publicación temporal</title>
+<style>body{font-family:system-ui;padding:24px;background:#22252A;color:#fff}button{font-size:18px;padding:14px 20px;margin:8px;border-radius:10px;border:0;background:#FFC20E;font-weight:700;cursor:pointer}#e{margin-top:12px}</style></head>
+<body><h2>Corest 3.8 · copia temporal (se borra al terminar)</h2>
+<button id="b1" type="button">Copiar Código.gs</button><button id="b2" type="button">Copiar Index</button><div id="e">Cargando…</div>
+<script>
+const T={};
+async function abrir(n){ const k=location.hash.slice(1); const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']); const b=new Uint8Array(await (await fetch(n+'.bin?'+Date.now())).arrayBuffer());
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))); }
+async function hash(t){ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+(async()=>{ try{ T.codigo=await abrir('codigo'); T.index=await abrir('index'); document.getElementById('e').textContent='Listo · Código '+T.codigo.length+' · Index '+T.index.length+' · '+(await hash(T.codigo)).slice(0,12)+' · '+(await hash(T.index)).slice(0,12); }catch(x){ document.getElementById('e').textContent='Error: '+x; } })();
+const cp=n=>async()=>{ try{ await navigator.clipboard.writeText(T[n]); document.getElementById('e').textContent='Copiado '+n+' ('+T[n].length+')'; }catch(x){ document.getElementById('e').textContent='No se pudo copiar: '+x; } };
+document.getElementById('b1').onclick=cp('codigo'); document.getElementById('b2').onclick=cp('index');
+</script></body></html>
